@@ -4,7 +4,9 @@
    - analyze:  分析管线（类型判断 → 本地规则引擎 / LLM 引擎）
    - render:   报告渲染 + 原文高亮回链
 */
-'use strict';
+import { findQuoteSentence, indexSentences } from './source-links.mjs';
+
+const MODEL_INPUT_LIMIT = 12000;
 
 /* ================= 状态 ================= */
 const state = {
@@ -92,43 +94,24 @@ async function unzipMini(buf) {
 
 /* 解压 deflate（原生 DecompressionStream，Chrome/Edge/Safari 均支持） */
 async function inflateMini(deflated) {
-  const ds = new DecompressionStream('deflate');
+  const ds = new DecompressionStream('deflate-raw');
   const stream = new Blob([deflated]).stream().pipeThrough(ds);
   return new Uint8Array(await new Response(stream).arrayBuffer());
 }
 
 /* ================= 分句与回链 ================= */
-function splitSentences(text) {
-  // 中文分句：。！？；以及换行；英文句号后带空格
-  const parts = text.split(/(?<=[。！？；\n])\s*|(?<=\.)\s+(?=[A-Z])/).filter(Boolean);
-  return parts;
-}
-
 function renderDocText(text) {
   const el = $('docText');
   el.textContent = text;
 }
 
 function highlightSentence(idx) {
-  const el = $('docText');
-  el.querySelectorAll('mark').forEach((m) => m.remove());
-  const s = state.sentences[idx];
-  if (!s) return;
-  // 在纯文本节点里查找该句
-  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-  let node;
-  while ((node = walker.nextNode())) {
-    const i = node.textContent.indexOf(s);
-    if (i >= 0) {
-      const after = node.splitText(i);
-      after.splitText(s.length);
-      const mark = document.createElement('mark');
-      mark.textContent = s;
-      after.parentNode.replaceChild(mark, after);
-      mark.scrollIntoView({ block: 'center', behavior: 'smooth' });
-      return;
-    }
-  }
+  const sentence = state.sentences[idx];
+  if (!sentence) return;
+  const mark = document.createElement('mark');
+  mark.textContent = sentence.text;
+  $('docText').replaceChildren(state.docText.slice(0, sentence.start), mark, state.docText.slice(sentence.end));
+  mark.scrollIntoView({ block: 'center', behavior: 'smooth' });
 }
 
 /* ================= 文档类型判断 ================= */
@@ -162,9 +145,7 @@ function analyzeLocal(text, kind) {
   const riskWords = /(违约|赔偿|终止|解除|罚款|滞纳金|诉讼|仲裁|不可抗力|知识产权纠纷|保密义务|竞业限制)/g;
   const dutyWords = /(甲方应当|乙方应当|甲方须|乙方须|甲方负责|乙方负责|甲方有权|乙方有权)/g;
 
-  let m;
-  state.sentences.forEach((s, idx) => {
-    const t = s;
+  state.sentences.forEach(({ text: t }, idx) => {
     if (!t || t.trim().length < 4) return;
 
     let mm;
@@ -193,21 +174,21 @@ function analyzeLocal(text, kind) {
   // 类型专属补充
   if (kind === 'meeting') {
     const todo = /(待办|行动项|跟进|负责|截止)/g;
-    state.sentences.forEach((s, idx) => {
+    state.sentences.forEach(({ text: s }, idx) => {
       if (todo.test(s)) push('待办与行动项', idx, s.slice(0, 80), 'ok');
       todo.lastIndex = 0;
     });
   }
   if (kind === 'finance') {
     const idxs = /(营业收入|净利润|毛利率|资产负债率|经营现金流)/g;
-    state.sentences.forEach((s, idx) => {
+    state.sentences.forEach(({ text: s }, idx) => {
       if (idxs.test(s)) push('核心指标', idx, s.slice(0, 80), 'num');
       idxs.lastIndex = 0;
     });
   }
   if (kind === 'resume') {
     const skill = /(熟练|精通|掌握|熟悉|精通|熟悉使用)/g;
-    state.sentences.forEach((s, idx) => {
+    state.sentences.forEach(({ text: s }, idx) => {
       if (skill.test(s)) push('技能与经历', idx, s.slice(0, 80), 'ok');
       skill.lastIndex = 0;
     });
@@ -238,7 +219,7 @@ quote 必须逐字取自原文，不得改写。只输出 JSON。`;
       max_tokens: 4000,
       messages: [
         { role: 'system', content: sys },
-        { role: 'user', content: `文档类型判定：${kind}\n\n文档内容：\n${text.slice(0, 12000)}` },
+        { role: 'user', content: `文档类型判定：${kind}\n\n文档内容：\n${text.slice(0, MODEL_INPUT_LIMIT)}` },
       ],
     }),
   });
@@ -249,10 +230,7 @@ quote 必须逐字取自原文，不得改写。只输出 JSON。`;
 
   // quote → 句索引回链
   const findings = (parsed.findings || []).map((f) => {
-    let idx = -1;
-    const qi = state.sentences.findIndex((s) => s.includes(f.quote) || f.quote.includes(s.trim()));
-    if (qi >= 0) idx = qi;
-    return { sec: f.sec, text: f.text, sentenceIdx: idx };
+    return { sec: f.sec, text: f.text, sentenceIdx: findQuoteSentence(state.sentences, f.quote, MODEL_INPUT_LIMIT) };
   });
   return { engine: 'llm', summary: parsed.summary, findings };
 }
@@ -281,8 +259,8 @@ function renderReport(result) {
     html += `<section class="report-sec"><div class="sec-head"><span class="sec-num">${String(secOrder.indexOf(sec) + 1).padStart(2, '0')}</span><span class="sec-title">${esc(sec)}</span></div>`;
     for (const f of secMap[sec]) {
       const cls = f.tag === 'risk' ? ' risk' : f.tag === 'ok' ? ' ok' : '';
-      const src = f.sentenceIdx >= 0 ? `原文 · 第 ${f.sentenceIdx + 1} 句` : '无出处标记';
-      html += `<button class="finding${cls}" type="button" data-idx="${f.sentenceIdx}">
+      const src = f.sentenceIdx >= 0 ? `原文 · 第 ${f.sentenceIdx + 1} 句` : '引文未能唯一定位';
+      html += `<button class="finding${cls}" type="button" data-idx="${f.sentenceIdx}"${f.sentenceIdx < 0 ? ' disabled' : ''}>
         <span class="finding-text">${esc(f.text)}</span>
         <span class="finding-src">${src}</span></button>`;
     }
@@ -317,7 +295,7 @@ async function processFile(file) {
     const text = await readDoc(file);
     state.docText = text;
     state.docName = file.name;
-    state.sentences = splitSentences(text);
+    state.sentences = indexSentences(text);
     $('docName').textContent = file.name;
     $('docStat').textContent = `${text.length} 字 · ${state.sentences.length} 句`;
     renderDocText(text);
@@ -457,6 +435,7 @@ const SAMPLE = `软件开发服务合同
 
 $('pasteSample').addEventListener('click', (e) => {
   e.preventDefault();
+  e.stopPropagation();
   const blob = new File([SAMPLE], '示例-软件开发服务合同.txt', { type: 'text/plain' });
   processFile(blob);
 });

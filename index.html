@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>析文 DocSift — 上传文档，30 秒生成结构化报告</title>
+<title>析文 DocSift — 从报告核对文档原句</title>
 <meta name="description" content="上传合同、会议记录、简历、财报，自动生成结构化分析报告。关键句在原文中高亮对照，AI 双引擎，本地解析。">
 <link rel="stylesheet" href="style.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
@@ -26,8 +26,8 @@
 
 <main>
   <section class="hero">
-    <h1 class="hero-title">长文档的要点，<em>三十秒</em>摆在你面前。</h1>
-    <p class="hero-sub">上传合同、会议记录、简历或财报，析文抽出结构、风险和关键数字——每一条结论都回链到原文位置，可核对，不编造。</p>
+    <h1 class="hero-title">读到一条结论，<em>回原文核对</em>。</h1>
+    <p class="hero-sub">选一份文档，或载入示例合同。点击报告里的金额或日期，左侧会标出对应的句子。</p>
   </section>
 
   <section class="workspace" id="workspace">
@@ -81,15 +81,15 @@
   <section class="feature-strip">
     <div class="feat">
       <h3>结论可回溯</h3>
-      <p>每条结论标注原文出处，点击即跳转高亮，拒绝 AI 幻觉。</p>
+      <p>点选报告条目即可对照原句。模型引文找不到或对应多句时，不提供跳转。</p>
     </div>
     <div class="feat">
       <h3>双引擎</h3>
-      <p>内置规则引擎离线可用；接入大模型 API 后自动切换，报告质量升级。</p>
+      <p>默认用规则查金额、日期和关键词。需要模型分析时，可自行配置 API。</p>
     </div>
     <div class="feat">
       <h3>本地解析</h3>
-      <p>文档在浏览器内解析，不上传服务器，敏感内容不出本机。</p>
+      <p>规则分析不发送正文。选择模型引擎后，浏览器会向配置的 API 发送文档文本。</p>
     </div>
   </section>
 </main>
@@ -111,7 +111,7 @@
     <div class="engine-opt">
       <label>
         <input type="radio" name="engine" value="llm">
-        <span><strong>大模型引擎</strong><small>填写兼容 OpenAI 格式的 API 地址与密钥，深入理解语义。</small></span>
+        <span><strong>大模型引擎</strong><small>最多发送正文开头 12,000 个字符到你配置的 API。请先确认这份文档可以发送。</small></span>
       </label>
     </div>
     <div id="llmFields" class="llm-fields" hidden>
@@ -138,6 +138,6 @@
 
 <div id="toast" class="toast" hidden></div>
 
-<script src="app.js"></script>
+<script type="module" src="app.js"></script>
 </body>
 </html>
