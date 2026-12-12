@@ -5,6 +5,7 @@
    - render:   报告渲染 + 原文高亮回链
 */
 import { findQuoteSentence, indexSentences } from './source-links.mjs';
+import { attachReview } from './review.mjs';
 
 const MODEL_INPUT_LIMIT = 12000;
 
@@ -240,8 +241,9 @@ function renderReport(result) {
   const body = $('reportBody');
   const kind = detectKind(state.docText);
   const secOrder = [];
-  const secMap = {};
-  for (const f of result.findings) {
+  const secMap = Object.create(null);
+  for (const [row, finding] of result.findings.entries()) {
+    const f = { ...finding, row };
     if (!secMap[f.sec]) { secMap[f.sec] = []; secOrder.push(f.sec); }
     secMap[f.sec].push(f);
   }
@@ -260,7 +262,7 @@ function renderReport(result) {
     for (const f of secMap[sec]) {
       const cls = f.tag === 'risk' ? ' risk' : f.tag === 'ok' ? ' ok' : '';
       const src = f.sentenceIdx >= 0 ? `原文 · 第 ${f.sentenceIdx + 1} 句` : '引文未能唯一定位';
-      html += `<button class="finding${cls}" type="button" data-idx="${f.sentenceIdx}"${f.sentenceIdx < 0 ? ' disabled' : ''}>
+      html += `<button class="finding${cls}" type="button" data-row="${f.row}" data-idx="${f.sentenceIdx}"${f.sentenceIdx < 0 ? ' disabled' : ''}>
         <span class="finding-text">${esc(f.text)}</span>
         <span class="finding-src">${src}</span></button>`;
     }
@@ -274,6 +276,8 @@ function renderReport(result) {
   html += `<section class="report-sec"><div class="sec-head"><span class="sec-title">总评</span></div><p style="font-size:13.5px;color:var(--ink-700)">${esc(result.summary)}</p></section>`;
 
   body.innerHTML = html;
+  attachReview(body, result, state);
+  body.scrollTop = 0;
   body.querySelectorAll('.finding').forEach((btn) => {
     btn.addEventListener('click', () => {
       const idx = Number(btn.dataset.idx);
@@ -283,7 +287,9 @@ function renderReport(result) {
 }
 
 /* ================= 主流程 ================= */
+let generation = 0;
 async function processFile(file) {
+  const job = ++generation;
   try {
     $('dropZone').hidden = true;
     $('docView').hidden = false;
@@ -293,6 +299,7 @@ async function processFile(file) {
     $('loadingStep').textContent = '读取文档';
 
     const text = await readDoc(file);
+    if (job !== generation) return;
     state.docText = text;
     state.docName = file.name;
     state.sentences = indexSentences(text);
@@ -301,7 +308,7 @@ async function processFile(file) {
     renderDocText(text);
 
     $('loadingStep').textContent = state.engine === 'llm' ? '调用大模型' : '规则匹配';
-    await new Promise((r) => setTimeout(r, 450)); // 让扫描动画至少跑一拍
+    if (job !== generation) return;
 
     const kind = detectKind(text);
     let result;
@@ -311,10 +318,12 @@ async function processFile(file) {
       result = analyzeLocal(text, kind.kind);
     }
 
+    if (job !== generation) return;
     $('reportLoading').hidden = true;
     $('reportBody').hidden = false;
     renderReport(result);
   } catch (err) {
+    if (job !== generation) return;
     $('reportLoading').hidden = true;
     $('reportEmpty').hidden = false;
     $('dropZone').hidden = false;
@@ -356,6 +365,10 @@ dz.addEventListener('drop', (e) => {
 fi.addEventListener('change', () => { if (fi.files[0]) processFile(fi.files[0]); fi.value = ''; });
 
 $('docClear').addEventListener('click', () => {
+  generation++;
+  $('reportBody').replaceChildren();
+  $('docText').replaceChildren();
+  $('reportLoading').hidden = true;
   state.docText = ''; state.docName = ''; state.sentences = [];
   $('docView').hidden = true;
   $('dropZone').hidden = false;

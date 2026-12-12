@@ -207,7 +207,20 @@ a { color: var(--scan); }
 .rl-step { font-size: 13px; color: var(--ink-300); font-family: var(--font-mono); }
 
 /* 报告正文 */
+.workspace [hidden] { display: none !important; }
 .report-body { flex: 1; overflow-y: auto; max-height: 720px; }
+.review-bar { position: sticky; top: 0; z-index: 2; padding: 14px 22px; background: var(--paper-card); border-bottom: 1px solid var(--paper-edge); }
+.review-bar div, .review-card div { display: flex; align-items: center; gap: 8px; justify-content: space-between; }
+.review-bar strong { font-size: 13px; }
+.review-bar progress { width: 100%; height: 7px; accent-color: var(--scan); margin: 8px 0; }
+.review-bar small { display: block; margin-top: 8px; font-size: 11px; }
+.review-bar button { background: var(--ink-900); color: white; padding: 8px; border-radius: 6px; cursor: pointer; }
+.review-card { padding: 8px 0; border-bottom: 1px solid var(--paper-edge); }
+.review-card[data-status=verified] select { color: var(--ok); }
+.review-card[data-status=follow] select { color: var(--risk); }
+:is(.review-card,.review-bar) :is(input,select) { padding: 9px; color: inherit; border: 1px solid var(--paper-edge); border-radius: 6px; background: var(--paper); font: inherit; font-size: 13px; }
+:is(.review-card,.review-bar) input { flex: 1; min-width: 0; }
+.review-empty { padding: 22px; }
 .report-head {
   padding: 16px 22px 14px;
   border-bottom: 1px solid var(--paper-edge);
