@@ -78,6 +78,16 @@
     </div>
   </section>
 
+  <section id="comparison" hidden>
+    <h2>版本比对</h2>
+    <p>把上方文档作为原稿。第二份文件只在本机按句比对，不调用模型。仅比较提取出的正文，忽略段落间空白和排版。</p>
+    <div class="compare-tools">
+      <label>选择新稿 <input type="file" accept=".pdf,.txt,.md,.markdown,.docx"></label>
+      <button type="button" data-reset>清空比对</button>
+      <button type="button" data-save hidden>导出变动 JSON</button>
+    </div>
+    <p role="status"></p><ol></ol>
+  </section>
   <section class="feature-strip">
     <div class="feat">
       <h3>结论可回溯</h3>

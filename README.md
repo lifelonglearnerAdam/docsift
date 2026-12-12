@@ -4,7 +4,13 @@
 
 1. 保持右上角的「本地引擎」，点「载入示例合同」。
 2. 在报告中点合同总金额，再点一条日期，最后回到总金额。原文应保持完整，只移动高亮。
-3. 换成自己的文档时，可以用 TXT、Markdown、带文字层的 PDF 或常见 DOCX。PDF 最多读前 60 页，需要加载 PDF.js；扫描件没有文字层，需要先做 OCR。DOCX 读取正文，不还原表格版式。
+3. 换成自己的文档时，可以用 TXT、Markdown、带文字层的 PDF 或常见 DOCX。每份文件最多 10 MB、20 万字符。PDF 最多 60 页，需要加载 PDF.js；扫描件没有文字层，需要先做 OCR。DOCX 读取正文，不还原表格版式。
+
+## 审阅与版本比对
+
+给每一条发现标记「已核对」或「需跟进」，添加备注。可以检索引文、风险和未定位项。导出核对单会带上所有发现、可定位的原句与备注。换文档或关闭页面前记得导出。
+
+在报告下方选择新稿。浏览器会用 [jsdiff](https://github.com/kpdecker/jsdiff) 8.0.3 比较两个版本的句子序列，标出增删并允许跳回原稿。新稿不会发给模型。两份文件排版不同、PDF 断行或文字层不同都可能影响结果。导出的 JSON 中 `oldIndex` 和 `newIndex` 从零开始，分别对应原稿和新稿。
 
 ## 结果从哪来
 
@@ -17,11 +23,11 @@
 ```sh
 python3 -m http.server 8080 --bind 127.0.0.1
 # http://127.0.0.1:8080/
-node --test tests/source-links.test.mjs
+node --test tests/*.test.mjs
 ```
 
 静态前端，无构建步骤。分句和引文定位测试只需 Node.js 18+，不调用模型。浏览器手动检查可以用上面的示例，也可以重复点一段在文中出现两次的条目。
 
 ## License
 
-MIT
+MIT. The vendored `diffArrays` module is bundled from jsdiff 8.0.3 under BSD-3-Clause; see `vendor/jsdiff-LICENSE.txt`.
