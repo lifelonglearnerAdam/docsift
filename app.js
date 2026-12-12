@@ -345,11 +345,17 @@ async function processFile(file) {
   }
 }
 
-/* 恢复上次的引擎选择 */
+// Private browsing and damaged preferences must not block local document review.
+function preference(name) {
+  try { return localStorage.getItem(name); } catch { return null; }
+}
+function savedModel() {
+  try { return JSON.parse(preference('docsift-llm')); } catch { return null; }
+}
 (() => {
-  const eng = localStorage.getItem('docsift-engine');
+  const eng = preference('docsift-engine');
   if (eng === 'llm') {
-    const saved = JSON.parse(localStorage.getItem('docsift-llm') || 'null');
+    const saved = savedModel();
     if (saved && saved.base && saved.key) {
       state.engine = 'llm';
       state.llm = saved;
@@ -395,7 +401,7 @@ $('docClear').addEventListener('click', () => {
 const ep = $('enginePanel');
 $('engineToggle').addEventListener('click', () => {
   ep.hidden = false;
-  const saved = JSON.parse(localStorage.getItem('docsift-llm') || 'null');
+  const saved = savedModel();
   if (saved) {
     $('llmBase').value = saved.base || '';
     $('llmKey').value = saved.key || '';
@@ -411,19 +417,25 @@ document.querySelectorAll('input[name=engine]').forEach((r) => {
 $('engineCancel').addEventListener('click', () => { ep.hidden = true; });
 $('engineSave').addEventListener('click', () => {
   const val = document.querySelector('input[name=engine]:checked').value;
-  state.engine = val;
   if (val === 'llm') {
-    state.llm = { base: $('llmBase').value.trim(), key: $('llmKey').value.trim(), model: $('llmModel').value.trim() };
-    if (!state.llm.base || !state.llm.key) { toast('大模型引擎需要 API 地址和密钥'); return; }
-    localStorage.setItem('docsift-llm', JSON.stringify(state.llm));
+    const config = { base: $('llmBase').value.trim(), key: $('llmKey').value.trim(), model: $('llmModel').value.trim() };
+    if (!config.base || !config.key) { toast('大模型引擎需要 API 地址和密钥'); return; }
+    state.llm = config;
     $('engineToggle').classList.add('is-llm');
     $('engineLabel').textContent = '大模型引擎';
   } else {
     $('engineToggle').classList.remove('is-llm');
     $('engineLabel').textContent = '本地引擎';
   }
+  state.engine = val;
   ep.hidden = true;
-  localStorage.setItem('docsift-engine', val);
+  try {
+    if (val === 'llm') localStorage.setItem('docsift-llm', JSON.stringify(state.llm));
+    localStorage.setItem('docsift-engine', val);
+  } catch {
+    toast('设置只在当前页面有效，重新载入后请再检查引擎。');
+    return;
+  }
   toast(`已切换到${val === 'llm' ? '大模型' : '本地'}引擎，重新上传文档生效`);
 });
 
