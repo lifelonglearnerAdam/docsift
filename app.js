@@ -6,6 +6,7 @@
 */
 import { findQuoteSentence, indexSentences } from './source-links.mjs';
 import { attachReview } from './review.mjs';
+import { mountComparison } from './compare.mjs';
 
 const MODEL_INPUT_LIMIT = 12000;
 
@@ -32,23 +33,32 @@ function toast(msg) {
 
 /* ================= 文件读取 ================= */
 async function readDoc(file) {
+  if (file.size > 10 * 1024 * 1024) throw new Error('单份文件需在 10 MB 内。');
   const name = file.name.toLowerCase();
-  if (name.endsWith('.pdf')) return readPdf(file);
-  if (name.endsWith('.docx')) return readDocx(file);
-  if (name.endsWith('.txt') || name.endsWith('.md') || name.endsWith('.markdown')) {
-    return (await file.text()).slice(0, 200000);
-  }
-  throw new Error('暂不支持该格式，请上传 PDF / TXT / MD / DOCX');
+  let text;
+  if (name.endsWith('.pdf')) text = await readPdf(file);
+  else if (name.endsWith('.docx')) text = await readDocx(file);
+  else if (/\.(txt|md|markdown)$/.test(name)) text = await file.text();
+  else throw new Error('暂不支持该格式，请上传 PDF / TXT / MD / DOCX');
+  if (!text.trim()) throw new Error('文件中没有可比对的文字。');
+  if (text.length > 200000) throw new Error('正文超过 20 万字符，请拆分后审阅。');
+  return text;
 }
 
 async function readPdf(file) {
   const buf = await file.arrayBuffer();
   const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
   let text = '';
-  for (let i = 1; i <= Math.min(pdf.numPages, 60); i++) {
-    const page = await pdf.getPage(i);
-    const content = await page.getTextContent();
-    text += content.items.map((it) => it.str).join(' ') + '\n';
+  try {
+    if (pdf.numPages > 60) throw new Error('PDF 超过 60 页，请分段审阅。');
+    for (let i = 1; i <= pdf.numPages; i++) {
+      const page = await pdf.getPage(i);
+      const content = await page.getTextContent();
+      text += content.items.map((it) => it.str).join(' ') + '\n';
+      page.cleanup();
+    }
+  } finally {
+    await pdf.destroy();
   }
   if (!text.trim()) throw new Error('这份 PDF 没有可提取的文字层（可能是扫描件）');
   return text;
@@ -65,8 +75,7 @@ async function readDocx(file) {
   return xml
     .replace(/<w:p\b[^>]*>/g, '\n')
     .replace(/<[^>]+>/g, '')
-    .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
-    .slice(0, 200000);
+    .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
 }
 
 /* 极简 ZIP 读取：local file header 顺序扫描，仅需 stored/deflate 的 docx 主流情况 */
@@ -287,9 +296,12 @@ function renderReport(result) {
 }
 
 /* ================= 主流程 ================= */
+const resetComparison = mountComparison($('comparison'), readDoc, state, highlightSentence);
 let generation = 0;
 async function processFile(file) {
   const job = ++generation;
+  resetComparison();
+  $('comparison').hidden = true;
   try {
     $('dropZone').hidden = true;
     $('docView').hidden = false;
@@ -322,6 +334,7 @@ async function processFile(file) {
     $('reportLoading').hidden = true;
     $('reportBody').hidden = false;
     renderReport(result);
+    $('comparison').hidden = false;
   } catch (err) {
     if (job !== generation) return;
     $('reportLoading').hidden = true;
@@ -366,6 +379,8 @@ fi.addEventListener('change', () => { if (fi.files[0]) processFile(fi.files[0]);
 
 $('docClear').addEventListener('click', () => {
   generation++;
+  resetComparison();
+  $('comparison').hidden = true;
   $('reportBody').replaceChildren();
   $('docText').replaceChildren();
   $('reportLoading').hidden = true;

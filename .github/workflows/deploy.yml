@@ -38,7 +38,10 @@ jobs:
         with:
           enablement: true
       - name: Stage the browser app only
-        run: mkdir public && cp index.html style.css app.js source-links.mjs review.mjs public/
+        run: |
+          mkdir -p public/vendor
+          cp index.html style.css app.js source-links.mjs review.mjs compare.mjs public/
+          cp vendor/diff-arrays.mjs vendor/jsdiff-LICENSE.txt public/vendor/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: public

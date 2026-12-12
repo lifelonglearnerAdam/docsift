@@ -265,6 +265,18 @@ a { color: var(--scan); }
 .finding.risk .finding-text::before { content: "⚠ "; color: var(--risk); }
 .finding.ok { border-left-color: var(--ok); }
 
+#comparison { margin: 0 auto 32px; max-width: min(1232px, 94%); color: var(--ink-800); background: var(--paper-card); border-radius: 10px; padding: 22px; overflow-wrap: anywhere; }
+#comparison h2 { font-family: var(--font-display); font-size: 21px; }
+#comparison p { font-size: 14px; margin: 8px 0; }
+.compare-tools { display: flex; gap: 12px; flex-wrap: wrap; margin: 14px 0; }
+#comparison :is(input,button) { border: 1px solid var(--paper-edge); padding: 8px; border-radius: 6px; color: inherit; background: var(--paper); cursor: pointer; max-width: 100%; }
+#comparison label { min-width: 0; }
+#comparison ol { max-height: 65vh; overflow: auto; }
+#comparison li { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,320px),1fr)); gap: 10px; margin: 12px 0; }
+#comparison li div { padding: 14px; border-left: 3px solid; }
+#comparison .removed { background: #fff0ed; border-color: #bf5445; }
+#comparison .added { background: #e7f6ed; border-color: #307a52; }
+
 /* ---------- 特性条 ---------- */
 .feature-strip {
   display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px;
